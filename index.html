@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COSCL-goose：跨操作系统兼容层开源项目</title>
+<meta name="description" content="COSCL-goose 统一展示我们在跨操作系统兼容层方向的开源仓库，从 WineBench 开始。">
+<meta property="og:title" content="COSCL-goose">
+<meta property="og:description" content="跨操作系统兼容层开源项目，从 WineBench 开始。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://coscl-goose.github.io/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='18' height='18' rx='4' fill='%237B1E3C'/%3E%3Crect x='11' y='11' width='18' height='18' rx='4' fill='%231F6F6B' fill-opacity='.9'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #EEF0F3;
+    --surface: #FFFFFF;
+    --ink: #16202E;
+    --muted: #5B6675;
+    --line: #D5DAE1;
+    --guest: #7B1E3C;      /* 被兼容的一侧：Windows 程序 */
+    --guest-soft: #F6E6EB;
+    --host: #1F6F6B;       /* 宿主一侧：Linux */
+    --host-soft: #E0F1EF;
+    --sans: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121820;
+      --surface: #1A222D;
+      --ink: #E6EAF0;
+      --muted: #9AA6B5;
+      --line: #2C3644;
+      --guest: #E889A6;
+      --guest-soft: #3A1E29;
+      --host: #63C7BD;
+      --host-soft: #16332F;
+    }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 1.0625rem;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--host); outline-offset: 3px; border-radius: 4px; }
+  .wrap { width: min(1120px, 100% - 3rem); margin-inline: auto; }
+
+  /* 顶栏 */
+  .top { display: flex; align-items: center; gap: 1.5rem; padding-block: 1.25rem; }
+  .brand { display: inline-flex; align-items: center; gap: .6rem; font-weight: 800; font-size: 1.125rem; text-decoration: none; letter-spacing: -.01em; }
+  .brand svg { width: 1.6rem; height: 1.6rem; flex: none; }
+  .top nav { margin-left: auto; display: flex; align-items: center; gap: 1.5rem; }
+  .top nav a { text-decoration: none; color: var(--muted); font-weight: 600; font-size: .95rem; }
+  .top nav a:hover { color: var(--ink); }
+  .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--surface); }
+  .lang button {
+    font: inherit; font-size: .85rem; font-weight: 700; color: var(--muted);
+    border: 0; background: none; padding: .2rem .7rem; border-radius: 999px; cursor: pointer;
+  }
+  .lang button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+  /* 首屏 */
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3.5rem; align-items: center; padding-block: 4rem 5rem; }
+  .hero h1 { margin: 0 0 1.25rem; font-size: clamp(2.1rem, 4.6vw, 3.5rem); line-height: 1.18; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; white-space: pre-line; }
+  .hero p { margin: 0 0 2rem; color: var(--muted); max-width: 34em; }
+  .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+  .btn {
+    display: inline-block; text-decoration: none; font-weight: 700; font-size: .975rem;
+    padding: .7rem 1.25rem; border-radius: 10px; border: 1.5px solid var(--ink);
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:hover { border-color: var(--guest); }
+  .btn.primary:hover { background: var(--guest); }
+  @media (prefers-color-scheme: dark) { .btn.primary:hover { color: #121820; } }
+
+  /* 调用翻译表：本页唯一的“主视觉” */
+  .xlate { background: var(--surface); border-radius: 18px; padding: 1.5rem 1.75rem 1.25rem; overflow-x: auto; }
+  .xlate table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: clamp(.95rem, 1.55vw, 1.3rem); white-space: nowrap; }
+  .xlate caption { caption-side: bottom; text-align: left; font-family: var(--sans); font-size: .875rem; color: var(--muted); padding-top: 1rem; white-space: normal; line-height: 1.6; }
+  .xlate th { font-family: var(--sans); font-size: .875rem; font-weight: 700; text-align: left; padding: 0 0 .75rem; }
+  .xlate th.g { color: var(--guest); }
+  .xlate th.h { color: var(--host); }
+  .xlate td { padding: .55rem 0; border-top: 1px solid var(--line); }
+  .xlate td.g { color: var(--guest); font-weight: 600; }
+  .xlate td.h { color: var(--host); font-weight: 600; }
+  .xlate td.arrow { color: var(--muted); padding-inline: 1rem; width: 1%; }
+  .xlate tbody tr { animation: row-in .5s both; }
+  .xlate tbody tr:nth-child(2) { animation-delay: .18s; }
+  .xlate tbody tr:nth-child(3) { animation-delay: .36s; }
+  .xlate tbody tr:nth-child(4) { animation-delay: .54s; }
+  .xlate tbody tr:nth-child(5) { animation-delay: .72s; }
+  @keyframes row-in { from { opacity: 0; transform: translateX(-10px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .xlate tbody tr { animation: none; }
+    html { scroll-behavior: auto; }
+  }
+
+  /* 项目列表 */
+  .block { padding-block: 3.5rem; border-top: 1px solid var(--line); }
+  .block > h2 { margin: 0 0 .4rem; font-size: 1.75rem; font-weight: 800; letter-spacing: -.01em; }
+  .block > .lead { margin: 0 0 2rem; color: var(--muted); }
+  .projects { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 18px; }
+  .project { display: grid; grid-template-columns: 15rem minmax(0, 1fr) auto; gap: 1.5rem 2.5rem; align-items: start; padding: 1.9rem 2rem; }
+  .project + .project { border-top: 1px solid var(--line); }
+  .project h3 { margin: 0 0 .55rem; font-size: 1.5rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
+  .status { display: inline-block; font-size: .8rem; font-weight: 700; padding: .1rem .65rem; border-radius: 999px; }
+  .status.public { background: var(--host-soft); color: var(--host); }
+  .status.private { background: var(--guest-soft); color: var(--guest); }
+  .status.planned { border: 1px dashed var(--muted); color: var(--muted); }
+  .project .desc { margin: 0 0 .9rem; max-width: 38em; }
+  .tags { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+  .tags li { font-size: .8rem; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 .55rem; }
+  .meta { margin: .9rem 0 0; font-size: .875rem; color: var(--muted); }
+  .links { display: flex; flex-direction: column; gap: .5rem; align-items: flex-end; text-align: right; }
+  .links a { font-weight: 700; text-decoration-color: var(--guest); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .links a:hover { color: var(--guest); }
+  .links .note { font-size: .85rem; color: var(--muted); max-width: 13em; line-height: 1.5; }
+  .more { margin-top: 1rem; border: 1.5px dashed var(--line); border-radius: 18px; padding: 1.4rem 2rem; color: var(--muted); }
+  .more strong { color: var(--ink); display: block; }
+
+  /* 关于 */
+  .about { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2.5rem; }
+  .about h2 { margin: 0; font-size: 1.75rem; font-weight: 800; }
+  .about p { margin: 0 0 1rem; max-width: 40em; }
+  .about p:last-child { margin-bottom: 0; color: var(--muted); }
+  .about a { text-decoration-color: var(--guest); text-decoration-thickness: 2px; text-underline-offset: 4px; font-weight: 600; }
+
+  footer { border-top: 1px solid var(--line); padding-block: 1.75rem 2.5rem; font-size: .875rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: .5rem 2rem; justify-content: space-between; }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; gap: 2.5rem; padding-block: 2.5rem 3.5rem; }
+    .project { grid-template-columns: 1fr; gap: 1rem; padding: 1.5rem 1.25rem; }
+    .links { align-items: flex-start; text-align: left; }
+    .about { grid-template-columns: 1fr; gap: 1rem; }
+    .xlate { padding: 1.25rem 1.1rem 1rem; }
+    .xlate td.arrow { padding-inline: .6rem; }
+    .more { padding: 1.25rem; }
+  }
+  @media (max-width: 520px) {
+    .top nav a.hide-s { display: none; }
+    .top nav { gap: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="brand" href="./" aria-label="COSCL-goose">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="var(--guest)"/><rect x="11" y="11" width="18" height="18" rx="4" fill="var(--host)" fill-opacity=".9"/></svg>
+    COSCL-goose
+  </a>
+  <nav>
+    <a href="#projects" data-i18n="nav.projects">项目</a>
+    <a href="#about" class="hide-s" data-i18n="nav.about">关于</a>
+    <a href="https://github.com/COSCL-goose" class="hide-s" id="nav-gh">GitHub</a>
+    <span class="lang" role="group" aria-label="Language / 语言">
+      <button type="button" data-lang="zh" aria-pressed="true">中文</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </span>
+  </nav>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <div>
+      <h1 data-i18n="hero.title">一个系统的程序，
+在另一个系统上运行</h1>
+      <p data-i18n="hero.sub">COSCL-goose 汇集我们在跨操作系统兼容层方向的开源仓库，从 WineBench 开始。</p>
+      <div class="actions">
+        <a class="btn primary" href="#projects" data-i18n="hero.cta1">查看项目</a>
+        <a class="btn" href="https://github.com/COSCL-goose" id="hero-gh" data-i18n="hero.cta2">GitHub 主页</a>
+      </div>
+    </div>
+
+    <div class="xlate">
+      <table>
+        <caption data-i18n="table.caption">兼容层做的事（示意）：把程序发出的系统接口调用，翻译成宿主系统能执行的调用。</caption>
+        <thead>
+          <tr>
+            <th class="g" scope="col" data-i18n="table.guest">Windows 程序调用</th>
+            <th aria-hidden="true"></th>
+            <th class="h" scope="col" data-i18n="table.host">Linux 上实际执行</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="g">CreateFileW()</td><td class="arrow" aria-hidden="true">→</td><td class="h">open()</td></tr>
+          <tr><td class="g">ReadFile()</td><td class="arrow" aria-hidden="true">→</td><td class="h">read()</td></tr>
+          <tr><td class="g">VirtualAlloc()</td><td class="arrow" aria-hidden="true">→</td><td class="h">mmap()</td></tr>
+          <tr><td class="g">CreateThread()</td><td class="arrow" aria-hidden="true">→</td><td class="h">pthread_create()</td></tr>
+          <tr><td class="g">closesocket()</td><td class="arrow" aria-hidden="true">→</td><td class="h">close()</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="wrap block" id="projects">
+    <h2 data-i18n="projects.title">项目</h2>
+    <p class="lead" data-i18n="projects.lead">我们在跨操作系统兼容层方向的开源仓库。</p>
+    <ul class="projects" id="project-list"></ul>
+    <div class="more">
+      <strong data-i18n="more.title">更多仓库</strong>
+      <span data-i18n="more.body">后续的兼容层相关仓库公开后会列在这里。</span>
+    </div>
+  </section>
+
+  <section class="wrap block about" id="about">
+    <h2 data-i18n="about.title">关于</h2>
+    <div>
+      <p data-i18n="about.body">COSCL-goose 是我们统一展示跨操作系统兼容层相关工作的主页。WineBench 是第一个项目，后续仓库会随进展陆续加入。</p>
+      <p><span data-i18n="about.contact">有问题或想合作，欢迎在对应仓库提 issue，或通过</span> <a href="https://github.com/COSCL-goose" id="about-gh" data-i18n="about.contactLink">GitHub 主页</a><span data-i18n="about.contactEnd"> 联系我们。</span></p>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>© <span id="year">2026</span> COSCL-goose</span>
+  <span><span data-i18n="footer.hosted">本站托管于 GitHub Pages，源码见</span> <a href="https://github.com/COSCL-goose/COSCL-goose.github.io">COSCL-goose.github.io</a></span>
+</footer>
+
+<script>
+/* ============================================================
+   ↓↓↓ 站点内容在这里改 / Edit site content here ↓↓↓
+   ============================================================ */
+
+const SITE = {
+  githubUrl: "https://github.com/COSCL-goose"
+};
+
+/* 每个项目一个对象；新增仓库时复制一份、改内容即可。
+   status:  "public"  已开源：显示仓库链接，并自动读取 star 数与最近更新时间
+            "private" 暂未公开：不放链接（否则访客会看到 404）
+            "planned" 计划中
+   links:   额外链接（论文、文档、数据集等），可留空数组            */
+const PROJECTS = [
+  {
+    name: "WineBench",
+    repo: "banxiangao/winebench",
+    status: "private",                       // 仓库公开后改成 "public"
+    desc: {
+      zh: "围绕 Wine 兼容层的基准测试项目。详细介绍整理中。",     // TODO: 换成正式介绍
+      en: "A benchmark project built around the Wine compatibility layer. A full description is on the way."
+    },
+    tags: { zh: ["Wine", "基准测试"], en: ["Wine", "Benchmark"] },
+    links: [
+      // { label: { zh: "论文", en: "Paper" }, url: "https://..." },
+      // { label: { zh: "文档", en: "Docs" },  url: "https://..." }
+    ]
+  }
+];
+
+/* ============================================================
+   ↑↑↑ 内容到此为止；下面是页面逻辑，一般不用动 ↑↑↑
+   ============================================================ */
+
+const I18N = {
+  zh: {
+    "doc.title": "COSCL-goose：跨操作系统兼容层开源项目",
+    "nav.projects": "项目",
+    "nav.about": "关于",
+    "hero.title": "一个系统的程序，\n在另一个系统上运行",
+    "hero.sub": "COSCL-goose 汇集我们在跨操作系统兼容层方向的开源仓库，从 WineBench 开始。",
+    "hero.cta1": "查看项目",
+    "hero.cta2": "GitHub 主页",
+    "table.caption": "兼容层做的事（示意）：把程序发出的系统接口调用，翻译成宿主系统能执行的调用。",
+    "table.guest": "Windows 程序调用",
+    "table.host": "Linux 上实际执行",
+    "projects.title": "项目",
+    "projects.lead": "我们在跨操作系统兼容层方向的开源仓库。",
+    "status.public": "已开源",
+    "status.private": "暂未公开",
+    "status.planned": "计划中",
+    "link.repo": "GitHub 仓库",
+    "link.private": "仓库公开后可在此访问",
+    "meta.updated": "最近更新",
+    "more.title": "更多仓库",
+    "more.body": "后续的兼容层相关仓库公开后会列在这里。",
+    "about.title": "关于",
+    "about.body": "COSCL-goose 是我们统一展示跨操作系统兼容层相关工作的主页。WineBench 是第一个项目，后续仓库会随进展陆续加入。",
+    "about.contact": "有问题或想合作，欢迎在对应仓库提 issue，或通过",
+    "about.contactLink": "GitHub 主页",
+    "about.contactEnd": " 联系我们。",
+    "footer.hosted": "本站托管于 GitHub Pages，源码见"
+  },
+  en: {
+    "doc.title": "COSCL-goose: open-source work on cross-OS compatibility layers",
+    "nav.projects": "Projects",
+    "nav.about": "About",
+    "hero.title": "Run software written for one operating system on another",
+    "hero.sub": "COSCL-goose gathers our open-source repositories on cross-OS compatibility layers, starting with WineBench.",
+    "hero.cta1": "Browse projects",
+    "hero.cta2": "GitHub profile",
+    "table.caption": "What a compatibility layer does (simplified): it translates the system calls a program makes into calls the host system can run.",
+    "table.guest": "A Windows program calls",
+    "table.host": "What runs on Linux",
+    "projects.title": "Projects",
+    "projects.lead": "Our open-source repositories on cross-OS compatibility layers.",
+    "status.public": "Public",
+    "status.private": "Not yet public",
+    "status.planned": "Planned",
+    "link.repo": "GitHub repository",
+    "link.private": "The link opens here once the repository is public",
+    "meta.updated": "Last updated",
+    "more.title": "More repositories",
+    "more.body": "Further compatibility-layer repositories will be listed here as they are released.",
+    "about.title": "About",
+    "about.body": "COSCL-goose is the home page for our work on cross-OS compatibility layers. WineBench is the first project; more repositories will join as the work progresses.",
+    "about.contact": "For questions or collaboration, open an issue in the relevant repository or reach us through our",
+    "about.contactLink": "GitHub profile",
+    "about.contactEnd": "."
+    ,"footer.hosted": "Hosted on GitHub Pages. Source:"
+  }
+};
+
+let lang = "zh";
+const repoStats = {};   // repo -> { stars, updated }
+
+function t(key) { return (I18N[lang] && I18N[lang][key]) || I18N.zh[key] || key; }
+function pick(v) { return v && typeof v === "object" && !Array.isArray(v) ? (v[lang] ?? v.zh ?? "") : (v ?? ""); }
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+function renderProjects() {
+  const list = document.getElementById("project-list");
+  list.replaceChildren();
+  for (const p of PROJECTS) {
+    const li = el("li", "project");
+
+    const head = el("div");
+    head.append(el("h3", null, p.name));
+    const status = ["public", "private", "planned"].includes(p.status) ? p.status : "planned";
+    head.append(el("span", "status " + status, t("status." + status)));
+
+    const body = el("div");
+    body.append(el("p", "desc", pick(p.desc)));
+    const tags = pick(p.tags) || [];
+    if (tags.length) {
+      const ul = el("ul", "tags");
+      tags.forEach(tag => ul.append(el("li", null, tag)));
+      body.append(ul);
+    }
+    const s = repoStats[p.repo];
+    if (s) {
+      const date = new Date(s.updated).toLocaleDateString(lang === "zh" ? "zh-CN" : "en-US", { year: "numeric", month: "short", day: "numeric" });
+      body.append(el("p", "meta", "★ " + s.stars + "　" + t("meta.updated") + " " + date));
+    }
+
+    const links = el("div", "links");
+    if (status === "public" && p.repo) {
+      const a = el("a", null, t("link.repo"));
+      a.href = "https://github.com/" + p.repo;
+      links.append(a);
+    } else if (status === "private") {
+      links.append(el("span", "note", t("link.private")));
+    }
+    for (const l of p.links || []) {
+      const a = el("a", null, pick(l.label));
+      a.href = l.url;
+      links.append(a);
+    }
+
+    li.append(head, body, links);
+    list.append(li);
+  }
+}
+
+function applyLang(next) {
+  lang = next === "en" ? "en" : "zh";
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  document.title = t("doc.title");
+  document.querySelectorAll("[data-i18n]").forEach(n => { n.textContent = t(n.dataset.i18n); });
+  document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  renderProjects();
+}
+
+/* 已开源的仓库：读取 star 数和最近更新时间；失败就不显示 */
+function loadStats() {
+  PROJECTS.filter(p => p.status === "public" && p.repo).forEach(p => {
+    fetch("https://api.github.com/repos/" + p.repo)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d || typeof d.stargazers_count !== "number") return;
+        repoStats[p.repo] = { stars: d.stargazers_count, updated: d.pushed_at };
+        renderProjects();
+      })
+      .catch(() => {});
+  });
+}
+
+["nav-gh", "hero-gh", "about-gh"].forEach(id => { document.getElementById(id).href = SITE.githubUrl; });
+document.getElementById("year").textContent = new Date().getFullYear();
+document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => {
+  applyLang(b.dataset.lang);
+  try { localStorage.setItem("coscl-lang", lang); } catch (e) {}
+}));
+
+let saved = null;
+try { saved = localStorage.getItem("coscl-lang"); } catch (e) {}
+applyLang(saved || ((navigator.language || "zh").toLowerCase().startsWith("zh") ? "zh" : "en"));
+loadStats();
+</script>
+</body>
+</html>
